@@ -59,16 +59,12 @@ REQUIRED_COLUMNS: tuple[str, ...] = (
 )
 
 OPTIONAL_COLUMNS: tuple[str, ...] = (
+    "description",
     "featured_lane_size",
     "facets_default_available",
     "filtered_audiences",
     "filtered_categories",
 )
-
-# Columns the tool reads past without complaint. They are not sent anywhere;
-# they are here so a spreadsheet that also carries notes for human readers
-# doesn't have to be stripped down before it can be imported.
-IGNORED_COLUMNS: tuple[str, ...] = ("description",)
 
 # Required columns holding a comma-separated list. A blank cell in one of these
 # means an empty list, which the circulation manager accepts.
@@ -85,14 +81,15 @@ OPTIONAL_LIST_COLUMNS: tuple[str, ...] = (
     "filtered_categories",
 )
 
-KNOWN_COLUMNS: frozenset[str] = frozenset(
-    REQUIRED_COLUMNS + OPTIONAL_COLUMNS + IGNORED_COLUMNS
-)
+KNOWN_COLUMNS: frozenset[str] = frozenset(REQUIRED_COLUMNS + OPTIONAL_COLUMNS)
 
 # A stalled circulation manager shouldn't hang the run forever. Creating a
 # library's default lanes takes a few seconds, so the read timeout is generous.
 CONNECT_TIMEOUT_SECONDS = 10.0
 DEFAULT_READ_TIMEOUT_SECONDS = 300.0
+# Creating a library's default lanes is slow, so anything shorter than this is
+# more likely to be a typo than a wish.
+MINIMUM_READ_TIMEOUT_SECONDS = 1.0
 
 
 class CsvFileError(Exception):
@@ -133,6 +130,7 @@ class LibraryImportInfo(BaseModel):
     small_collection_languages: list[str]
     facets_default_order: str
     enabled_entry_points: list[str]
+    description: str | None = None
     featured_lane_size: PositiveInt | None = None
     facets_default_available: str | None = None
     filtered_audiences: list[str] | None = None
@@ -150,7 +148,7 @@ def upload_library_to_palace(
     verbose: bool = False,
     read_timeout: float = DEFAULT_READ_TIMEOUT_SECONDS,
 ) -> Response:
-    """Upload CSV rows as JSON to Palace import-libraries-from-csv endpoint."""
+    """Send one library to the circulation manager's import endpoint."""
     import_url = f"{base_url.rstrip('/')}/admin/libraries/import"
 
     if verbose:
@@ -243,6 +241,8 @@ def _build_help() -> str:
             "Optional columns, under 'Lanes & Filters' and 'Content Filtering' in"
             " the admin interface. Leaving one out, or leaving its cell blank,"
             " keeps the circulation manager's own default for that setting:",
+            'description - "A short description of this library". Shown to'
+            " people who aren't sure they have chosen the right library.",
             "featured_lane_size - \"Maximum number of books in the 'featured'"
             ' lanes". A whole number greater than zero, for example 35.',
             'facets_default_available - "Default Availability". One of: '
@@ -260,9 +260,9 @@ def _build_help() -> str:
             "Columns holding a list (languages, entry points, audiences and"
             ' categories) are comma-separated, for example "Adult,Young Adult".'
             " Leaving a required list column blank means an empty list.",
-            "A '" + "', '".join(IGNORED_COLUMNS) + "' column is allowed and"
-            " ignored. Any other unrecognised column is an error, so that a"
-            " misspelled heading is not quietly passed over.",
+            "An unrecognised column is an error, so that a misspelled heading"
+            " is not quietly passed over. A trailing comma on the heading row,"
+            " which Sheets and Excel both leave behind, is not a column.",
             "Every row is checked before anything is uploaded. The circulation"
             " manager checks some values itself, though, so a row it rejects can"
             " still stop a run part of the way through. The summary at the end"
@@ -293,6 +293,7 @@ def import_libraries(
     read_timeout: float = typer.Option(
         DEFAULT_READ_TIMEOUT_SECONDS,
         "--timeout",
+        min=MINIMUM_READ_TIMEOUT_SECONDS,
         help="Seconds to wait for the circulation manager to answer about one library.",
     ),
     verbose: bool = typer.Option(
@@ -346,7 +347,10 @@ def _import_csv(
         except UploadError as e:
             # Something is wrong with the request or the server rather than with
             # this one row, so stop rather than failing the same way for every
-            # library that is left.
+            # library that is left. Note that the library we gave up on may
+            # still have been created: a timeout or a dropped connection says
+            # only that we never heard the answer, not that the circulation
+            # manager didn't finish the work.
             typer.echo(f"❌ {e}", err=True)
             _echo_summary(counts, remaining=len(libraries) - position)
             raise typer.Exit(1)
@@ -480,7 +484,8 @@ def _row_to_library(row: dict[str, Any]) -> LibraryImportInfo:
 
 def _check_columns(fieldnames: list[str]) -> None:
     """Make sure the header names a usable set of columns."""
-    duplicates = sorted({name for name in fieldnames if fieldnames.count(name) > 1})
+    named = [name for name in fieldnames if name]
+    duplicates = sorted({name for name in named if named.count(name) > 1})
     if duplicates:
         raise CsvFileError(
             f"These columns appear more than once: {', '.join(duplicates)}. Only "
@@ -491,7 +496,12 @@ def _check_columns(fieldnames: list[str]) -> None:
     if missing:
         raise CsvFileError(f"These required columns are missing: {', '.join(missing)}.")
 
+    # `name and`: a trailing comma in the heading row gives an empty heading,
+    # which Sheets and Excel both produce. It isn't an unknown column.
     unknown = sorted(name for name in fieldnames if name and name not in KNOWN_COLUMNS)
+    if unknown:
+        known = ", ".join(sorted(KNOWN_COLUMNS))
+        raise CsvFileError(
             f"These columns are not recognised: {', '.join(unknown)}. The columns "
             f"this tool reads are: {known}."
         )

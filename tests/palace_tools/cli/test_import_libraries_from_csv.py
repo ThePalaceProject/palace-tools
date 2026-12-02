@@ -1,7 +1,5 @@
 """Tests for the import-libraries-from-csv CLI tool."""
 
-from __future__ import annotations
-
 import csv
 import json
 from pathlib import Path
@@ -14,7 +12,6 @@ from typer.testing import CliRunner
 
 from palace.tools.cli.import_libraries_from_csv import (
     EXAMPLE_CATEGORIES,
-    IGNORED_COLUMNS,
     REQUIRED_COLUMNS,
     VALID_AUDIENCES,
     CsvFileError,
@@ -40,6 +37,7 @@ REQUIRED_ROW = {
 }
 
 OPTIONAL_COLUMNS_UNDER_TEST = (
+    "description",
     "featured_lane_size",
     "facets_default_available",
     "filtered_audiences",
@@ -77,6 +75,13 @@ def required_row_csv(path: Path, *extra_lines: str) -> Path:
     values = ",".join(value.replace(",", ";") for value in REQUIRED_ROW.values())
     path.write_text("\n".join([header, values, *extra_lines]) + "\n")
     return path
+
+
+def help_text() -> str:
+    """The --help output as one line, since typer wraps it."""
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    return " ".join(result.output.split())
 
 
 def parse(path: Path) -> list[LibraryImportInfo]:
@@ -142,33 +147,25 @@ class TestImportLibrariesFromCsv:
     # Help text
     # ------------------------------------------------------------------
 
-    def test_help_lists_every_audience(self) -> None:
+    @pytest.mark.parametrize("audience", VALID_AUDIENCES)
+    def test_help_lists_every_audience(self, audience: str) -> None:
         """The help text names all the audiences that can be filtered."""
-        result = runner.invoke(app, ["--help"])
-        assert result.exit_code == 0
-        # Typer wraps help text, so compare without the line breaks.
-        help_text = " ".join(result.output.split())
-        for audience in VALID_AUDIENCES:
-            assert audience in help_text
+        assert audience in help_text()
 
-    def test_help_gives_category_examples_not_the_whole_list(self) -> None:
-        """The help text samples categories rather than listing all of them."""
-        result = runner.invoke(app, ["--help"])
-        assert result.exit_code == 0
-        help_text = " ".join(result.output.split())
-        for category in EXAMPLE_CATEGORIES:
-            assert category in help_text
+    @pytest.mark.parametrize("category", EXAMPLE_CATEGORIES)
+    def test_help_gives_category_examples(self, category: str) -> None:
+        """The help text names each of the sample categories."""
+        assert category in help_text()
+
+    def test_help_does_not_list_every_category(self) -> None:
+        """Categories are sampled, not listed; the admin interface has the rest."""
         assert 4 <= len(EXAMPLE_CATEGORIES) <= 5
-        # The full list lives in the admin interface, and the help says so.
-        assert "admin interface" in help_text
+        assert "admin interface" in help_text()
 
-    def test_help_lists_the_new_columns(self) -> None:
+    @pytest.mark.parametrize("column", OPTIONAL_COLUMNS_UNDER_TEST)
+    def test_help_lists_the_new_columns(self, column: str) -> None:
         """The help text documents each optional column."""
-        result = runner.invoke(app, ["--help"])
-        assert result.exit_code == 0
-        help_text = " ".join(result.output.split())
-        for column in OPTIONAL_COLUMNS_UNDER_TEST:
-            assert column in help_text
+        assert column in help_text()
 
     def test_help_says_existing_libraries_are_left_alone(self) -> None:
         """The help warns that these settings only apply to new libraries."""
@@ -206,6 +203,7 @@ class TestImportLibrariesFromCsv:
             tmp_path / "libraries.csv",
             [
                 library_row(
+                    description="A library for testing",
                     featured_lane_size="35",
                     facets_default_available="Available now",
                     filtered_audiences="Research,Adults Only",
@@ -218,27 +216,32 @@ class TestImportLibrariesFromCsv:
 
         assert len(libraries) == 1
         library = libraries[0]
+        assert library.description == "A library for testing"
         assert library.featured_lane_size == 35
         assert library.facets_default_available == "now"
         assert library.filtered_audiences == ["Research", "Adults Only"]
         assert library.filtered_categories == ["Erotica", "Horror"]
 
-    def test_parse_without_optional_columns(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("column", OPTIONAL_COLUMNS_UNDER_TEST)
+    def test_parse_without_optional_columns(self, tmp_path: Path, column: str) -> None:
         """A CSV with only the required columns still parses."""
         csv_file = write_csv(tmp_path / "libraries.csv", [library_row()])
 
         libraries = parse(csv_file)
 
         assert len(libraries) == 1
-        for column in OPTIONAL_COLUMNS_UNDER_TEST:
-            assert getattr(libraries[0], column) is None
+        assert getattr(libraries[0], column) is None
 
-    def test_blank_optional_columns_are_treated_as_absent(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("column", OPTIONAL_COLUMNS_UNDER_TEST)
+    def test_blank_optional_columns_are_treated_as_absent(
+        self, tmp_path: Path, column: str
+    ) -> None:
         """A blank cell means "use the circulation manager's default"."""
         csv_file = write_csv(
             tmp_path / "libraries.csv",
             [
                 library_row(
+                    description="",
                     featured_lane_size="",
                     facets_default_available="   ",
                     filtered_audiences="",
@@ -249,17 +252,18 @@ class TestImportLibrariesFromCsv:
 
         libraries = parse(csv_file)
 
-        for column in OPTIONAL_COLUMNS_UNDER_TEST:
-            assert getattr(libraries[0], column) is None
+        assert getattr(libraries[0], column) is None
 
-    def test_unset_optional_columns_are_left_out_of_the_upload(self) -> None:
+    @pytest.mark.parametrize("column", OPTIONAL_COLUMNS_UNDER_TEST)
+    def test_unset_optional_columns_are_left_out_of_the_upload(
+        self, column: str
+    ) -> None:
         """Fields the CSV didn't set are not sent, so the server default wins."""
         library = LibraryImportInfo(**model_kwargs())
 
         payload = library.model_dump(exclude_none=True)
 
-        for column in OPTIONAL_COLUMNS_UNDER_TEST:
-            assert column not in payload
+        assert column not in payload
 
     @pytest.mark.parametrize(
         "value,expected",
@@ -365,8 +369,8 @@ class TestImportLibrariesFromCsv:
 
         reported = capsys.readouterr().err
         assert "Grown-ups" in reported
-        for audience in VALID_AUDIENCES:
-            assert audience in reported
+        missing = [a for a in VALID_AUDIENCES if a not in reported]
+        assert not missing, f"the error left out: {', '.join(missing)}"
 
     def test_nothing_is_imported_when_a_later_row_is_bad(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -479,8 +483,45 @@ class TestImportLibrariesFromCsv:
         assert header in str(excinfo.value)
         assert "not recognised" in str(excinfo.value)
 
-    def test_description_column_is_allowed(self, tmp_path: Path) -> None:
-        """A notes column kept for human readers doesn't have to be removed."""
+    @pytest.mark.parametrize(
+        "header_suffix,row_suffix",
+        [
+            pytest.param(",", ",", id="one_trailing_comma"),
+            pytest.param(",,", ",,", id="two_trailing_commas"),
+        ],
+    )
+    def test_trailing_comma_in_the_header_is_not_an_unknown_column(
+        self, tmp_path: Path, header_suffix: str, row_suffix: str
+    ) -> None:
+        """Sheets and Excel both leave these behind; they aren't a column."""
+        csv_path = tmp_path / "libraries.csv"
+        header = ",".join(REQUIRED_ROW) + header_suffix
+        values = (
+            ",".join(v.replace(",", ";") for v in REQUIRED_ROW.values()) + row_suffix
+        )
+        csv_path.write_text(f"{header}\n{values}\n")
+
+        libraries = parse(csv_path)
+
+        assert len(libraries) == 1
+        assert libraries[0].name == "Test Library"
+
+    @pytest.mark.parametrize("bad_timeout", ["0", "-1", "0.5"])
+    def test_timeout_below_the_minimum_is_refused(
+        self, tmp_path: Path, bad_timeout: str
+    ) -> None:
+        """A timeout that short is a typo, not a wish."""
+        csv_file = write_csv(tmp_path / "libraries.csv", [library_row()])
+
+        result = runner.invoke(
+            app, [*CLI_CONNECTION_ARGS, str(csv_file), "--timeout", bad_timeout]
+        )
+
+        assert result.exit_code != 0
+        assert "--timeout" in result.output
+
+    def test_description_reaches_the_circulation_manager(self, tmp_path: Path) -> None:
+        """The description column sets the library's description, not nothing."""
         csv_file = write_csv(
             tmp_path / "libraries.csv",
             [library_row(description="A library for testing")],
@@ -489,8 +530,10 @@ class TestImportLibrariesFromCsv:
         libraries = parse(csv_file)
 
         assert len(libraries) == 1
-        assert "description" not in libraries[0].model_dump()
-        assert IGNORED_COLUMNS == ("description",)
+        assert libraries[0].description == "A library for testing"
+        # It has to be in the payload, or the setting is never applied.
+        payload = libraries[0].model_dump(exclude_none=True)
+        assert payload["description"] == "A library for testing"
 
     def test_missing_required_column_is_an_error(self, tmp_path: Path) -> None:
         """A required column that isn't there at all is named."""
@@ -567,8 +610,8 @@ class TestImportLibrariesFromCsv:
         assert libraries[0].facets_default_available is not None
         assert libraries[0].filtered_audiences
         assert libraries[0].filtered_categories
-        for column in OPTIONAL_COLUMNS_UNDER_TEST:
-            assert getattr(libraries[1], column) is None
+        unset = {c: getattr(libraries[1], c) for c in OPTIONAL_COLUMNS_UNDER_TEST}
+        assert unset == dict.fromkeys(OPTIONAL_COLUMNS_UNDER_TEST, None)
 
     # ------------------------------------------------------------------
     # What the circulation manager says back
