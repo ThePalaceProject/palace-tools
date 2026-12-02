@@ -491,10 +491,7 @@ def _check_columns(fieldnames: list[str]) -> None:
     if missing:
         raise CsvFileError(f"These required columns are missing: {', '.join(missing)}.")
 
-    unknown = sorted(name for name in fieldnames if name not in KNOWN_COLUMNS)
-    if unknown:
-        known = ", ".join(sorted(KNOWN_COLUMNS))
-        raise CsvFileError(
+    unknown = sorted(name for name in fieldnames if name and name not in KNOWN_COLUMNS)
             f"These columns are not recognised: {', '.join(unknown)}. The columns "
             f"this tool reads are: {known}."
         )
