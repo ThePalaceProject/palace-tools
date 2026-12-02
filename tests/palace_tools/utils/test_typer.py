@@ -73,9 +73,7 @@ class TestTyper:
             raise ValueError("kaboom")
 
         assert (
-            run_typer_app_as_main(
-                app, [], prog_name="test-app", standalone_mode=False
-            )
+            run_typer_app_as_main(app, [], prog_name="test-app", standalone_mode=False)
             is None
         )
         assert "kaboom" in capsys.readouterr().err
