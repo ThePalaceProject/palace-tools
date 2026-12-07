@@ -737,7 +737,7 @@ wheels = [
 
 [[package]]
 name = "palace-opds"
-version = "49.1.0"
+version = "49.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "palace-util" },
@@ -745,9 +745,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "uritemplate" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3d/44/9b83ee63889a7ff59a6af3e21dd6ebe7f8826897eda290c059e00ee7430e/palace_opds-49.1.0.tar.gz", hash = "sha256:664dfd63426b86a3e69c6e657645609cf60821d49466c1863f14ef3ce2e74c3b", size = 26324, upload-time = "2026-11-13T20:51:00.365Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/ab/a08ee299ec082785608ba7a269c3bbe33df69e11a8ce578bbc57ce1f0431/palace_opds-49.2.0.tar.gz", hash = "sha256:527ac9fe586ef59e405f594c0c5572c68d9fc196d84952aadbabdfcc1e55f8d1", size = 26324, upload-time = "2026-12-03T18:30:54.153Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/95/17b8332425d2d9f205bf967aa39d76abf76f069ba19087e58a410942521e/palace_opds-49.1.0-py3-none-any.whl", hash = "sha256:99cf2d3b6b3725054c9df0f3f7c6f4ba0545d4d72c3d43a95c6bd7bc58067791", size = 36682, upload-time = "2026-11-13T20:50:59.224Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/fd/88584e7265ad7763d4373c9056f7636c680bdb8f9610626ea078953cbfc2/palace_opds-49.2.0-py3-none-any.whl", hash = "sha256:aa0edd3dab15757a4c3aaff8cb28b4904f23895616a84d636569ff479811f174", size = 36679, upload-time = "2026-12-03T18:30:53.097Z" },
 ]
 
 [[package]]
@@ -818,14 +818,14 @@ dev = [
 
 [[package]]
 name = "palace-util"
-version = "49.1.0"
+version = "49.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "python-dateutil" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bc/0b/d1198116b9b11cceebdc1b3ee20853de7b0e1445643f88176f4be4b645b6/palace_util-49.1.0.tar.gz", hash = "sha256:feec68b8adf143ae694c680f73aa2eab3248a6130d85a3bf19871e7a2fdbb4c3", size = 6050, upload-time = "2026-11-13T20:51:05.304Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/5e/82daabb0730454dbd8c5d763606f78aad36a507fd40d375651adaaf02e03/palace_util-49.2.0.tar.gz", hash = "sha256:65d1602b1c904cfa6941d2675dfea8a8768d963e747ac4bd041c6f3befca4896", size = 6050, upload-time = "2026-12-03T18:30:41.678Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/15/b7a019be212acfd76697b8fcafee187683e870131e4e20fca6ab9c429678/palace_util-49.1.0-py3-none-any.whl", hash = "sha256:04a4754d87f58979eb6822dfa1bccfa6238b6a8b71dab33a6d69f07d07d9ccbf", size = 6990, upload-time = "2026-11-13T20:51:03.949Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/fc/16ac3b7f7f7b3db4fa20f080c7eec8a2119bec6f0bd4fb352201e7e6567b/palace_util-49.2.0-py3-none-any.whl", hash = "sha256:bcd1e2ce955c184a5f660f268e88e64772de717f8cdfdb9984bc0d749ccfd5ec", size = 6987, upload-time = "2026-12-03T18:30:40.54Z" },
 ]
 
 [[package]]
