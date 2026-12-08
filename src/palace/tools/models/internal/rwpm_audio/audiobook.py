@@ -142,6 +142,10 @@ class Audiobook:
             # Try to load the track
             track_file = directory_path / track.href
             if track_file.is_file():
-                track.actual_duration = MP3(track_file).info.length
+                # mutagen ships type hints, but leaves `MP3.__init__` unannotated,
+                # and types `FileType.info` as optional, so both are handled here.
+                mp3_info = MP3(track_file).info  # type: ignore[no-untyped-call]
+                if mp3_info is not None:
+                    track.actual_duration = mp3_info.length
 
         return cls(manifest=manifest)

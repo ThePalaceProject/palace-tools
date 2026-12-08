@@ -31,7 +31,7 @@ dependencies = [
     "requests>=2.32.3,<3",
     "rich>=15.0.0,<16",
     "textual>=8.0.0,<9",
-    "typer>=0.24.1,<0.26",
+    "typer>=0.24.1,<0.30",
     "xmltodict>=1.0.2,<2",
 ]
 description = "Palace Tools"
